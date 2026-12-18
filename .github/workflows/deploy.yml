@@ -38,4 +38,6 @@ jobs:
       worker_custom_domains: ${{ vars.WORKER_CUSTOM_DOMAINS }}
       worker_crons: ${{ vars.WORKER_CRONS }}
       verify_only: ${{ github.repository == 'openRin/rin-template' }}
-    secrets: inherit
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

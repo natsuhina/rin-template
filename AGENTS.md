@@ -14,7 +14,7 @@
 
 ## Reusable Workflow & Floating `v1` Tag Policy
 
-- `.github/workflows/deploy.yml` MUST remain a thin caller invoking `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1` with `secrets: inherit`.
+- `.github/workflows/deploy.yml` MUST remain a thin caller invoking `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1` with explicit `secrets:` forwarding (`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`). NEVER use `secrets: inherit`, because GitHub Actions only inherits secrets within the same organization/user and silently drops them for cross-org downstream callers created from this template.
 - Whenever `.github/workflows/deploy-reusable.yml` changes on `main`, you MUST move and force-push the floating `v1` tag so downstream user repositories pick up the update and `main`'s own CI run resolves `@v1` to the new commit:
   ```bash
   git tag -f v1 && git push -f https://github.com/openRin/rin-template.git v1

@@ -30,7 +30,7 @@
 
 ## 发布频道与自动升级（`RIN_VERSION`）
 
-`.github/workflows/deploy.yml` 是一个轻量调用器，直接引用可复用工作流 [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](./.github/workflows/deploy-reusable.yml)，因此基于模板创建的博客仓库会自动获得后续官方部署工作流升级，无需手动同步模板仓库。
+`.github/workflows/deploy.yml` 是一个轻量调用器，直接引用可复用工作流 [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](https://github.com/openRin/rin-template/blob/v1/.github/workflows/deploy-reusable.yml)，因此基于模板创建的博客仓库会自动获得后续官方部署工作流升级，无需手动同步模板仓库。
 
 部署时工作流会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
 

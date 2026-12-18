@@ -30,7 +30,7 @@ Zero-code, 5-file starter template for deploying an [OpenRin](https://github.com
 
 ## Release Channels & Auto-Upgrades (`RIN_VERSION`)
 
-`.github/workflows/deploy.yml` is a thin caller invoking the shared reusable workflow [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](./.github/workflows/deploy-reusable.yml), so your blog repository automatically receives future deployment workflow improvements without ever syncing the template.
+`.github/workflows/deploy.yml` is a thin caller invoking the shared reusable workflow [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](https://github.com/openRin/rin-template/blob/v1/.github/workflows/deploy-reusable.yml), so your blog repository automatically receives future deployment workflow improvements without ever syncing the template.
 
 At deploy time, the workflow reads the `RIN_VERSION` repository variable (**Actions → Variables**) or manual `workflow_dispatch` `version` input to resolve `@openrin/preset-blog` — no upstream git merges required. You can also switch channels and trigger upgrades directly from **Admin → Plugins & Updates** once GitHub Deploy is connected.
 
