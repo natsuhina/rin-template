@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release channel (release, beta, alpha, nightly, dev) or exact version (e.g. 1.0.1)"
+        description: "Release channel (release, rc, alpha, nightly) or exact version (e.g. 1.0.1)"
         type: string
         required: false
   # Uncomment to auto-upgrade on a weekly schedule (Mondays at 02:00 UTC):
@@ -40,13 +40,28 @@ jobs:
           RAW="${INPUT_VERSION:-${VAR_RIN_VERSION:-release}}"
           RAW="$(printf '%s' "${RAW}" | xargs)"
           RAW="${RAW#v}"
-          if [ -z "${RAW}" ] || [ "${RAW}" = "release" ] || [ "${RAW}" = "latest" ]; then
-            RIN_VERSION="release"
-            NPM_SPEC="latest"
-          else
-            RIN_VERSION="${RAW}"
-            NPM_SPEC="${RAW}"
-          fi
+          case "${RAW}" in
+            ""|"release"|"latest")
+              RIN_VERSION="release"
+              NPM_SPEC="latest"
+              ;;
+            "rc"|"alpha"|"nightly")
+              RIN_VERSION="${RAW}"
+              NPM_SPEC="${RAW}"
+              ;;
+            "dev")
+              echo "::error::Channel 'dev' is not published to npm; it is built from openRin/Rin 'main' branch source rather than npm. Use one of the 4 npm channels (release, rc, alpha, nightly) or an exact semver version (e.g. 1.0.1)."
+              exit 1
+              ;;
+            "beta")
+              echo "::error::Channel 'beta' has been removed. Use one of the 4 npm channels (release, rc, alpha, nightly) — e.g. 'rc' for release candidates — or an exact semver version (e.g. 1.0.1)."
+              exit 1
+              ;;
+            *)
+              RIN_VERSION="${RAW}"
+              NPM_SPEC="${RAW}"
+              ;;
+          esac
           echo "rin_version=${RIN_VERSION}" >> "$GITHUB_OUTPUT"
           echo "npm_spec=${NPM_SPEC}" >> "$GITHUB_OUTPUT"
           echo "Resolved RIN_VERSION=${RIN_VERSION} -> @openrin/preset-blog@${NPM_SPEC}"

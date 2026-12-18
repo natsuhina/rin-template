@@ -1,0 +1,34 @@
+# AGENTS.md — `openRin/rin-template`
+
+5-file zero-code starter template for deploying an OpenRin blog on Cloudflare Workers + D1 + Queues via a single `@openrin/preset-blog` dependency.
+
+## Repository Layout & Commands
+
+- Core files: `package.json`, `rin.config.ts`, `wrangler.jsonc`, `.github/workflows/deploy.yml`, `.gitignore` (plus `README.md`, `README_zh_CN.md`, `AGENTS.md`). Keep the template minimal — never add custom application source files.
+- `bun run`: `dev` (`openrin dev`), `build` (`openrin build`), `sync` (`openrin sync`), `deploy` (`openrin deploy`), `typecheck` (checks `rin.config.ts` via `tsc --noEmit`).
+
+## Lockfile-Free Channel Upgrade Policy
+
+- Keep this repository strictly lockfile-free: `bun.lock` and `bun.lockb` are gitignored and MUST NEVER be committed.
+- `package.json` declares `"@openrin/preset-blog": "latest"`; at deploy time `.github/workflows/deploy.yml` rewrites the spec to the resolved channel/version, deletes any `bun.lock`, and runs `bun install --no-cache` so template forks upgrade cleanly without upstream merges.
+
+## CI Guard (`openRin/rin-template`)
+
+- `.github/workflows/deploy.yml` MUST preserve the `github.repository != 'openRin/rin-template'` guard on deploy and post-deploy smoke test steps.
+- Pushes to `openRin/rin-template` itself run `bun run typecheck` and `bun run build` verification only and never attempt Cloudflare deployment.
+
+## Branching & Release Governance
+
+- Maintain a single default branch (`main`).
+- 4 npm dist-tag channels are supported in `RIN_VERSION` / `workflow_dispatch`: `release` (maps to `latest`), `rc`, `alpha`, and `nightly`, plus exact semver pins (e.g. `1.0.0`, `1.0.1`).
+- `dev` (`openRin/Rin` `main` branch) is source-only and never published to npm; passing `dev` (or removed `beta`) MUST fail fast in CI with an actionable error.
+- Commits: Conventional (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
+- Keep `README.md` and `README_zh_CN.md` in sync whenever workflow inputs, variables, channels, or starter files change.
+
+## Issue & PR Fix Protocol
+
+When fixing `#N`:
+1. Keep changes strictly localized to the starter template files and bilingual READMEs.
+2. Verify with `bun run typecheck && bun run build` (and confirm `git status` stays lockfile-free with no `bun.lock`/`node_modules`/`.rin` tracked).
+3. Commit with `Fixes #N`, push `main`, and watch GitHub Actions until `conclusion: "success"`.
+4. Comment on `#N` in `en_US` with the fix summary, verification evidence, commit SHA, and CI run link.

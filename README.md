@@ -35,13 +35,18 @@ At deploy time, `.github/workflows/deploy.yml` reads the `RIN_VERSION` repositor
 | `RIN_VERSION` Value | npm Tag / Target | Best For |
 | :--- | :--- | :--- |
 | `release` (default) | `latest` | Production blogs (tracks stable releases) |
-| `beta` | `beta` | Beta / release candidates |
+| `rc` | `rc` | Release candidates ahead of stable |
 | `alpha` | `alpha` | Early feature previews |
 | `nightly` | `nightly` | Daily automated snapshots (01:30 UTC) |
-| `dev` | `dev` | Latest commit snapshots from `next` |
-| `1.0.1` | Exact semver pin | Fully frozen deployments |
+| `1.0.0` / `1.0.1` | Exact semver pin | Fully frozen deployments |
+
+> **Note:** `dev` (`openRin/Rin` `main` branch) is built from source and is not published to npm. Passing `dev` to `RIN_VERSION` fails fast — use one of the 4 npm channels (`release`, `rc`, `alpha`, `nightly`) or an exact semver version instead.
 
 Uncomment the `schedule` trigger in `.github/workflows/deploy.yml` if you want weekly unattended upgrades on your chosen channel.
+
+## Upgrading from Rin v0.3.x
+
+Migrating an existing Rin v0.3.x deployment? See the [Rin v0.3.x → v1 Migration Guide](https://docs.openrin.org/en/guide/migration-v0).
 
 ## Extra Plugins (`RIN_PLUGINS`)
 
@@ -57,7 +62,7 @@ Then re-run the deploy workflow (or manage plugins from **Admin → Plugins & Up
 
 | Variable | Description |
 | :--- | :--- |
-| `RIN_VERSION` | Release channel (`release`, `beta`, `alpha`, `nightly`, `dev`) or exact version pin |
+| `RIN_VERSION` | Release channel (`release`, `rc`, `alpha`, `nightly`) or exact semver pin (e.g. `1.0.0`) |
 | `RIN_PLUGINS` | Extra GitHub/npm plugins bundled at build time |
 | `SITE_DOMAIN` | Custom domain for R2 Write-Through Mirror (e.g. `blog.example.com`) |
 | `WORKER_NAME` | Override Cloudflare Worker name (default: `rin-blog` from `wrangler.jsonc`) |

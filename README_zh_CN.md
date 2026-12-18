@@ -35,13 +35,18 @@
 | `RIN_VERSION` 取值 | npm Tag / 目标 | 适用场景 |
 | :--- | :--- | :--- |
 | `release`（默认） | `latest` | 生产博客站点（跟随正式稳定版） |
-| `beta` | `beta` | 测试候选版（RC / Beta） |
+| `rc` | `rc` | 正式版发布前的候选版本（Release Candidate） |
 | `alpha` | `alpha` | 早期功能预览版 |
 | `nightly` | `nightly` | 每日自动构建快照（UTC 01:30） |
-| `dev` | `dev` | `next` 分支最新开发提交快照 |
-| `1.0.1` | 精确版本号 | 需要完全冻结依赖版本时使用 |
+| `1.0.0` / `1.0.1` | 精确版本号 | 需要完全冻结依赖版本时使用 |
+
+> **说明：** `dev`（`openRin/Rin` 的 `main` 分支）仅从源码构建，不发布到 npm。向 `RIN_VERSION` 传入 `dev` 会立即失败——请使用上述 4 个 npm 频道（`release`、`rc`、`alpha`、`nightly`）或精确语义化版本号。
 
 如需每周自动跟随频道升级，可取消 `.github/workflows/deploy.yml` 中 `schedule` 定时触发器的注释。
+
+## 从 Rin v0.3.x 升级
+
+如果你正在迁移现有的 Rin v0.3.x 站点，请参阅 [Rin v0.3.x → v1 迁移指南](https://docs.openrin.org/guide/migration-v0)。
 
 ## 扩展插件（`RIN_PLUGINS`）
 
@@ -57,7 +62,7 @@ openRin/plugin-db-migrator#main
 
 | 变量名 | 说明 |
 | :--- | :--- |
-| `RIN_VERSION` | 发布频道（`release`、`beta`、`alpha`、`nightly`、`dev`）或精确版本号 |
+| `RIN_VERSION` | 发布频道（`release`、`rc`、`alpha`、`nightly`）或精确版本号（如 `1.0.0`） |
 | `RIN_PLUGINS` | 构建时额外打包的 GitHub / npm 插件列表 |
 | `SITE_DOMAIN` | 自定义域名，设置后自动配置 R2 写穿透镜像（如 `blog.example.com`） |
 | `WORKER_NAME` | 覆盖 Worker 名称（默认取 `wrangler.jsonc` 中的 `rin-blog`） |
