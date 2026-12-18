@@ -9,7 +9,7 @@
 - `package.json` — 仅声明 `@openrin/preset-blog` 单一依赖及 `dev` / `build` / `sync` / `deploy` / `typecheck` 脚本。
 - `rin.config.ts` — 通过 `defineBlogAppConfig()` 启用官方博客预设。
 - `wrangler.jsonc` — Cloudflare Workers、D1（`DB`）与 Queue（`TASK_QUEUE`）基础配置。
-- `.github/workflows/deploy.yml` — GitHub Actions 自动构建、数据库迁移、部署与冒烟检查工作流。
+- `.github/workflows/deploy.yml` — 轻量 GitHub Actions 调用工作流，直接引用 `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`（自动同步官方部署流程升级，无需手动同步模板）。
 - `.gitignore` — 忽略本地依赖、构建产物、锁文件与本地环境变量。
 
 ## 快速开始
@@ -30,7 +30,9 @@
 
 ## 发布频道与自动升级（`RIN_VERSION`）
 
-部署时 `.github/workflows/deploy.yml` 会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
+`.github/workflows/deploy.yml` 是一个轻量调用器，直接引用可复用工作流 [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](./.github/workflows/deploy-reusable.yml)，因此基于模板创建的博客仓库会自动获得后续官方部署工作流升级，无需手动同步模板仓库。
+
+部署时工作流会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
 
 | `RIN_VERSION` 取值 | 来源 / npm Tag | 适用场景 |
 | :--- | :--- | :--- |

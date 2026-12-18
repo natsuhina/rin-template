@@ -9,7 +9,7 @@ Zero-code, 5-file starter template for deploying an [OpenRin](https://github.com
 - `package.json` — single dependency (`@openrin/preset-blog`) and `dev` / `build` / `sync` / `deploy` / `typecheck` scripts.
 - `rin.config.ts` — wires the blog preset via `defineBlogAppConfig()`.
 - `wrangler.jsonc` — starter Cloudflare Workers, D1 (`DB`), and Queue (`TASK_QUEUE`) configuration.
-- `.github/workflows/deploy.yml` — automated Cloudflare Workers build, migration, deploy, and smoke-test workflow.
+- `.github/workflows/deploy.yml` — thin GitHub Actions caller invoking `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1` (automatically receives future deployment workflow upgrades without syncing this template).
 - `.gitignore` — ignores local build artifacts, dependencies, lockfiles, and secrets.
 
 ## Quick Start
@@ -30,7 +30,9 @@ Zero-code, 5-file starter template for deploying an [OpenRin](https://github.com
 
 ## Release Channels & Auto-Upgrades (`RIN_VERSION`)
 
-At deploy time, `.github/workflows/deploy.yml` reads the `RIN_VERSION` repository variable (**Actions → Variables**) or manual `workflow_dispatch` `version` input to resolve `@openrin/preset-blog` — no upstream git merges required. You can also switch channels and trigger upgrades directly from **Admin → Plugins & Updates** once GitHub Deploy is connected.
+`.github/workflows/deploy.yml` is a thin caller invoking the shared reusable workflow [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](./.github/workflows/deploy-reusable.yml), so your blog repository automatically receives future deployment workflow improvements without ever syncing the template.
+
+At deploy time, the workflow reads the `RIN_VERSION` repository variable (**Actions → Variables**) or manual `workflow_dispatch` `version` input to resolve `@openrin/preset-blog` — no upstream git merges required. You can also switch channels and trigger upgrades directly from **Admin → Plugins & Updates** once GitHub Deploy is connected.
 
 | `RIN_VERSION` Value | Source / npm Tag | Best For |
 | :--- | :--- | :--- |
