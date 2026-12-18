@@ -1,0 +1,159 @@
+name: Deploy OpenRin Blog
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release channel (release, beta, alpha, nightly, dev) or exact version (e.g. 1.0.1)"
+        type: string
+        required: false
+  # Uncomment to auto-upgrade on a weekly schedule (Mondays at 02:00 UTC):
+  # schedule:
+  #   - cron: "0 2 * * 1"
+
+concurrency:
+  group: deploy-rin-blog
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy to Cloudflare Workers
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Resolve Release Channel / Version
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          VAR_RIN_VERSION: ${{ vars.RIN_VERSION }}
+        run: |
+          RAW="${INPUT_VERSION:-${VAR_RIN_VERSION:-release}}"
+          RAW="$(printf '%s' "${RAW}" | xargs)"
+          RAW="${RAW#v}"
+          if [ -z "${RAW}" ] || [ "${RAW}" = "release" ] || [ "${RAW}" = "latest" ]; then
+            RIN_VERSION="release"
+            NPM_SPEC="latest"
+          else
+            RIN_VERSION="${RAW}"
+            NPM_SPEC="${RAW}"
+          fi
+          echo "rin_version=${RIN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "npm_spec=${NPM_SPEC}" >> "$GITHUB_OUTPUT"
+          echo "Resolved RIN_VERSION=${RIN_VERSION} -> @openrin/preset-blog@${NPM_SPEC}"
+
+      - name: Install @openrin/preset-blog
+        env:
+          NPM_SPEC: ${{ steps.resolve.outputs.npm_spec }}
+        run: |
+          bun -e '
+            const spec = process.env.NPM_SPEC || "latest";
+            const pkg = JSON.parse(await Bun.file("package.json").text());
+            pkg.dependencies = { ...(pkg.dependencies ?? {}), "@openrin/preset-blog": spec };
+            await Bun.write("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+          rm -f bun.lock
+          bun install --no-cache
+          INSTALLED=$(bun -e 'console.log(JSON.parse(await Bun.file("node_modules/@openrin/preset-blog/package.json").text()).version)')
+          echo "Installed @openrin/preset-blog@${INSTALLED}"
+
+      - name: Check Cloudflare Secrets
+        id: check_secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping Cloudflare deploy because CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not configured."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Verification (Cloudflare Secrets Not Configured)
+        if: steps.check_secrets.outputs.configured != 'true'
+        env:
+          RIN_VERSION: ${{ steps.resolve.outputs.rin_version }}
+          RIN_PLUGINS: ${{ vars.RIN_PLUGINS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run build
+
+      - name: Build, Migrate & Deploy Worker
+        id: deploy
+        if: steps.check_secrets.outputs.configured == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RIN_VERSION: ${{ steps.resolve.outputs.rin_version }}
+          RIN_PLUGINS: ${{ vars.RIN_PLUGINS }}
+          WORKER_NAME: ${{ vars.WORKER_NAME }}
+          DB_NAME: ${{ vars.DB_NAME }}
+          D1_LOCATION: ${{ vars.D1_LOCATION }}
+          QUEUE_NAME: ${{ vars.QUEUE_NAME }}
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+          SITE_BUCKET_NAME: ${{ vars.SITE_BUCKET_NAME }}
+          WORKER_MIRROR_DOMAINS: ${{ vars.WORKER_MIRROR_DOMAINS }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_ZONE_NAME: ${{ vars.CLOUDFLARE_ZONE_NAME }}
+          WORKER_CUSTOM_DOMAINS: ${{ vars.WORKER_CUSTOM_DOMAINS }}
+          WORKER_CRONS: ${{ vars.WORKER_CRONS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run deploy
+
+      - name: Post-Deploy Smoke Test
+        if: steps.check_secrets.outputs.configured == 'true'
+        env:
+          SITE_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          echo "Smoke testing ${SITE_URL}..."
+          HEALTH=$(curl --retry 5 --retry-delay 3 --retry-all-errors -sf "${SITE_URL}/api/v1/health")
+          echo "Health response: ${HEALTH}"
+          echo "${HEALTH}" | grep -q '"ok":true'
+
+          SETUP=$(curl --retry 5 --retry-delay 2 --retry-all-errors -sf "${SITE_URL}/api/v1/setup/status")
+          echo "Setup status: ${SETUP}"
+
+          check_url() {
+            local url="$1"
+            local status="000"
+            for attempt in 1 2 3 4 5 6; do
+              status=$(curl --retry 3 --retry-delay 2 -s -o /dev/null -w "%{http_code}" "${url}")
+              if [ "${status}" -eq 200 ]; then
+                echo "${url} -> HTTP ${status}"
+                return 0
+              fi
+              if [ "${status}" -eq 403 ] && [ "${attempt}" -lt 6 ]; then
+                echo "${url} -> HTTP 403 (waiting for R2 custom domain warmup, retry ${attempt}/5)..."
+                sleep 10
+                continue
+              fi
+              break
+            done
+            echo "${url} -> HTTP ${status}"
+            return 1
+          }
+
+          if echo "${SETUP}" | grep -q '"initialized":true'; then
+            if echo "${HEALTH}" | grep -q '"siteMirror":true'; then
+              PATHS=("/api/v1/site" "/")
+            else
+              PATHS=("/api/v1/site" "/" "/robots.txt" "/sitemap.xml" "/rss.xml")
+            fi
+            for path in "${PATHS[@]}"; do
+              check_url "${SITE_URL}${path}"
+            done
+          else
+            echo "Site not initialized yet; skipping public SSR/feed smoke checks."
+          fi
+
+          check_url "${SITE_URL}/admin/"
