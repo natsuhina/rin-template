@@ -31,7 +31,7 @@
 
 ## 发布频道与自动升级（`RIN_VERSION`）
 
-部署时 `.github/workflows/deploy.yml` 会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
+部署时 `.github/workflows/deploy.yml` 会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/sdk` 与 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
 
 | `RIN_VERSION` 取值 | 来源 / npm Tag | 适用场景 |
 | :--- | :--- | :--- |
@@ -39,10 +39,10 @@
 | `rc` | npm `rc` | 正式版发布前的候选版本（Release Candidate） |
 | `alpha` | npm `alpha` | 早期功能预览版 |
 | `nightly` | npm `nightly` | 每日自动构建快照（UTC 01:30） |
-| `dev` | 源码构建（`openRin/Rin` `main` 分支） | 仅用于前沿测试（不发布到 npm；存在不稳定风险，切换前请务必备份 D1 数据，不建议用于生产环境） |
+| `dev` | 源码构建（`openRin/sdk` + `openRin/Rin` `main` 分支） | 仅用于前沿测试（不发布到 npm；存在不稳定风险，切换前请务必备份 D1 数据，不建议用于生产环境） |
 | `1.0.0` / `1.0.1` | 精确 npm 版本号 | 需要完全冻结依赖版本时使用 |
 
-> **警告：** `dev` 频道不发布到 npm。当 `RIN_VERSION=dev` 时，CI 会直接拉取 `openRin/Rin` `main` 分支源码，在流水线中构建 `@openrin/preset-blog` 及全部内置博客包并完成安装。`main` 分支可能包含破坏性改动或不稳定变更，切换前请务必备份 D1 数据库，且不建议在生产站点使用。
+> **警告：** `dev` 频道不发布到 npm。当 `RIN_VERSION=dev` 时，CI 会直接拉取 `openRin/sdk` 与 `openRin/Rin` `main` 分支源码，在流水线中构建全部 `@openrin/*` SDK 与内置博客包并完成安装。`main` 分支可能包含破坏性改动或不稳定变更，切换前请务必备份 D1 数据库，且不建议在生产站点使用。
 
 如需每周自动跟随频道升级，可取消 `.github/workflows/deploy.yml` 中 `schedule` 定时触发器的注释。
 

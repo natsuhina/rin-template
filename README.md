@@ -39,10 +39,10 @@ At deploy time, `.github/workflows/deploy.yml` reads the `RIN_VERSION` repositor
 | `rc` | npm `rc` | Release candidates ahead of stable |
 | `alpha` | npm `alpha` | Early feature previews |
 | `nightly` | npm `nightly` | Daily automated snapshots (01:30 UTC) |
-| `dev` | Source build (`openRin/Rin` `main`) | Bleeding-edge testing only (not published to npm; unstable — back up D1 data before switching, not recommended for production) |
+| `dev` | Source build (`openRin/sdk` + `openRin/Rin` `main`) | Bleeding-edge testing only (not published to npm; unstable — back up D1 data before switching, not recommended for production) |
 | `1.0.0` / `1.0.1` | Exact npm semver pin | Fully frozen deployments |
 
-> **Warning:** `dev` is not published to npm — when `RIN_VERSION=dev` is selected, CI clones `openRin/Rin` (`main`), builds `@openrin/preset-blog` and all sibling `@openrin/*` blog packages from source, and installs them locally. Because `main` may contain breaking or unstable changes, always back up your D1 database before switching to `dev` and avoid using it for production blogs.
+> **Warning:** `dev` is not published to npm — when `RIN_VERSION=dev` is selected, CI clones both `openRin/sdk` (`main`) and `openRin/Rin` (`main`), builds all `@openrin/*` SDK and blog packages from source, and installs them locally. Because `main` may contain breaking or unstable changes, always back up your D1 database before switching to `dev` and avoid using it for production blogs.
 
 Uncomment the `schedule` trigger in `.github/workflows/deploy.yml` if you want weekly unattended upgrades on your chosen channel.
 

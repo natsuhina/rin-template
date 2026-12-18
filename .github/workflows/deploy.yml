@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release channel (release, rc, alpha, nightly, dev) or exact version (e.g. 1.0.1). Warning: dev builds from Rin main source and may be unstable."
+        description: "Release channel (release, rc, alpha, nightly, dev) or exact version (e.g. 1.0.1). Warning: dev builds from openRin/sdk + openRin/Rin main source and may be unstable."
         type: string
         required: false
   # Uncomment to auto-upgrade on a weekly schedule (Mondays at 02:00 UTC):
@@ -55,7 +55,7 @@ jobs:
               RIN_VERSION="dev"
               NPM_SPEC=""
               INSTALL_MODE="source"
-              echo "::warning::RIN_VERSION=dev builds directly from the openRin/Rin main branch source (not published to npm). The dev branch may contain breaking or unstable changes — back up your D1 database before deploying and avoid using dev in production."
+              echo "::warning::RIN_VERSION=dev builds directly from openRin/sdk@main and openRin/Rin@main source (not published to npm). The dev channel may contain breaking or unstable changes — back up your D1 database before deploying and avoid using dev in production."
               ;;
             "beta")
               echo "::error::Channel 'beta' has been removed. Use one of the supported channels (release, rc, alpha, nightly, dev) — e.g. 'rc' for release candidates — or an exact semver version (e.g. 1.0.1)."
@@ -71,7 +71,7 @@ jobs:
           echo "npm_spec=${NPM_SPEC}" >> "$GITHUB_OUTPUT"
           echo "install_mode=${INSTALL_MODE}" >> "$GITHUB_OUTPUT"
           if [ "${INSTALL_MODE}" = "source" ]; then
-            echo "Resolved RIN_VERSION=${RIN_VERSION} -> source build from openRin/Rin@main"
+            echo "Resolved RIN_VERSION=${RIN_VERSION} -> source build from openRin/sdk@main + openRin/Rin@main"
           else
             echo "Resolved RIN_VERSION=${RIN_VERSION} -> @openrin/preset-blog@${NPM_SPEC}"
           fi
@@ -92,37 +92,89 @@ jobs:
           INSTALLED=$(bun -e 'console.log(JSON.parse(await Bun.file("node_modules/@openrin/preset-blog/package.json").text()).version)')
           echo "Installed @openrin/preset-blog@${INSTALLED}"
 
-      - name: Build & Install @openrin/preset-blog from openRin/Rin main
+      - name: Build & Install @openrin/preset-blog from openRin/sdk + openRin/Rin main
         if: steps.resolve.outputs.install_mode == 'source'
         run: |
           set -euo pipefail
+          SDK_SRC="/tmp/sdk-src"
           RIN_SRC="/tmp/rin-src"
           TARBALL_DIR="/tmp/rin-tarballs"
-          rm -rf "${RIN_SRC}" "${TARBALL_DIR}"
+          rm -rf "${SDK_SRC}" "${RIN_SRC}" "${TARBALL_DIR}"
           mkdir -p "${TARBALL_DIR}"
 
+          git clone --depth 1 --branch main https://github.com/openRin/sdk.git "${SDK_SRC}"
           git clone --depth 1 --branch main https://github.com/openRin/Rin.git "${RIN_SRC}"
+          SDK_SHA="$(git -C "${SDK_SRC}" rev-parse --short HEAD)"
           RIN_SHA="$(git -C "${RIN_SRC}" rev-parse --short HEAD)"
-          echo "Building @openrin/preset-blog and sibling blog packages from openRin/Rin@main (${RIN_SHA})..."
+          echo "Building all @openrin/* packages from openRin/sdk@main (${SDK_SHA}) + openRin/Rin@main (${RIN_SHA})..."
 
           (
             cd "${RIN_SRC}"
-            bun install --frozen-lockfile
+            bun run scripts/link-local-sdk.ts "${SDK_SRC}"
             bun run blog:build
           )
 
-          RIN_SRC="${RIN_SRC}" TARBALL_DIR="${TARBALL_DIR}" bun -e '
-            import { readFileSync } from "node:fs";
+          SDK_SRC="${SDK_SRC}" RIN_SRC="${RIN_SRC}" TARBALL_DIR="${TARBALL_DIR}" bun -e '
+            import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
             import { join, resolve } from "node:path";
 
+            const sdkSrc = process.env.SDK_SRC!;
             const rinSrc = process.env.RIN_SRC!;
             const tarballDir = process.env.TARBALL_DIR!;
+            const localSdkTarballDir = resolve(rinSrc, ".rin/local-sdk-tarballs");
             const { BLOG_PACKAGE_DIRS } = await import(resolve(rinSrc, "scripts/lib/blog-manifest.ts"));
 
             const tarballs: Record<string, string> = {};
+            const sdkVersions: Record<string, string> = {};
+            const sdkPackagesRoot = resolve(sdkSrc, "packages");
+            let sdkCount = 0;
+
+            for (const entry of readdirSync(sdkPackagesRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+              if (!entry.isDirectory()) continue;
+              const distPkgPath = resolve(sdkPackagesRoot, entry.name, "dist/package.json");
+              if (!existsSync(distPkgPath)) continue;
+              const distPkg = JSON.parse(readFileSync(distPkgPath, "utf8")) as { name: string; version: string };
+              const expectedFilename = `${distPkg.name.replace(/^@/, "").replace(/\//g, "-")}-${distPkg.version}.tgz`;
+              const srcTarball = join(localSdkTarballDir, expectedFilename);
+              if (!existsSync(srcTarball)) {
+                throw new Error(`Missing packed SDK tarball for ${distPkg.name}: ${srcTarball}`);
+              }
+              const destTarball = join(tarballDir, expectedFilename);
+              copyFileSync(srcTarball, destTarball);
+              tarballs[distPkg.name] = `file:${destTarball}`;
+              sdkVersions[distPkg.name] = distPkg.version;
+              sdkCount++;
+            }
+
+            const packedSdkFiles = readdirSync(localSdkTarballDir).filter((f) => f.endsWith(".tgz"));
+            if (sdkCount !== packedSdkFiles.length) {
+              throw new Error(`SDK tarball count mismatch: matched ${sdkCount}, found ${packedSdkFiles.length}`);
+            }
+
+            let blogCount = 0;
             for (const dir of BLOG_PACKAGE_DIRS) {
               const distDir = resolve(rinSrc, dir, "dist");
-              const distPkg = JSON.parse(readFileSync(join(distDir, "package.json"), "utf8"));
+              const distPkgPath = join(distDir, "package.json");
+              const distPkg = JSON.parse(readFileSync(distPkgPath, "utf8")) as {
+                name: string;
+                dependencies?: Record<string, string>;
+                optionalDependencies?: Record<string, string>;
+                peerDependencies?: Record<string, string>;
+              };
+              let rewritten = false;
+              for (const section of ["dependencies", "optionalDependencies", "peerDependencies"] as const) {
+                const deps = distPkg[section];
+                if (!deps) continue;
+                for (const [depName, spec] of Object.entries(deps)) {
+                  if (spec.startsWith("file:") && sdkVersions[depName]) {
+                    deps[depName] = sdkVersions[depName];
+                    rewritten = true;
+                  }
+                }
+              }
+              if (rewritten) {
+                writeFileSync(distPkgPath, JSON.stringify(distPkg, null, 2) + "\n");
+              }
               const proc = Bun.spawnSync(["npm", "pack", "--silent", "--pack-destination", tarballDir], {
                 cwd: distDir,
                 stdout: "pipe",
@@ -133,19 +185,20 @@ jobs:
               }
               const filename = proc.stdout.toString().trim().split(/\r?\n/).pop()!;
               tarballs[distPkg.name] = `file:${join(tarballDir, filename)}`;
+              blogCount++;
             }
 
             const pkg = JSON.parse(await Bun.file("package.json").text());
             pkg.dependencies = { ...(pkg.dependencies ?? {}), "@openrin/preset-blog": tarballs["@openrin/preset-blog"] };
             pkg.overrides = { ...(pkg.overrides ?? {}), ...tarballs };
             await Bun.write("package.json", JSON.stringify(pkg, null, 2) + "\n");
-            console.log(`Packed ${Object.keys(tarballs).length} @openrin/* blog packages into ${tarballDir}`);
+            console.log(`Wired ${Object.keys(tarballs).length} @openrin/* tarballs (${sdkCount} SDK + ${blogCount} blog) into ${tarballDir}`);
           '
 
           rm -f bun.lock
           bun install --no-cache
           INSTALLED=$(bun -e 'console.log(JSON.parse(await Bun.file("node_modules/@openrin/preset-blog/package.json").text()).version)')
-          echo "Installed @openrin/preset-blog@${INSTALLED} (built from openRin/Rin@main ${RIN_SHA})"
+          echo "Installed @openrin/preset-blog@${INSTALLED} (built from openRin/sdk@main ${SDK_SHA} + openRin/Rin@main ${RIN_SHA})"
 
       - name: Check Cloudflare Secrets
         id: check_secrets
