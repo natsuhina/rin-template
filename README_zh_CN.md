@@ -25,7 +25,7 @@
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
 4. 打开仓库的 **Actions** 页面，运行 **Deploy OpenRin Blog**（或向 `main` 分支推送提交）。
-5. 部署完成后，访问 `https://<your-worker>.workers.dev/admin/setup` 完成站点初始化。
+5. 部署完成后，访问 `https://<worker>.<subdomain>.workers.dev/admin/setup` 完成站点初始化（实际的完整 `*.workers.dev` 地址会打印在 GitHub Actions 部署日志末尾，也可在 **Cloudflare 控制台 → Workers & Pages** 中直接查看）。
 
 > **提示：** 如需绑定自定义域名并启用静态页面加速，请为 API Token 追加 Account 级 `Workers R2 Storage: Edit` 及 Zone 级 `Zone: Read`、`Workers Routes: Edit`、`Transform Rules: Edit`、`Cache Rules: Edit` 权限，在 **Actions → Variables** 中添加 `SITE_DOMAIN=blog.example.com` 后重新运行部署工作流即可。
 

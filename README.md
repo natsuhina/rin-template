@@ -25,7 +25,7 @@ Zero-code starter template for deploying an [OpenRin](https://github.com/openRin
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
 4. Open the **Actions** tab and run **Deploy OpenRin Blog** (or push to `main`).
-5. When deployment completes, visit `https://<your-worker>.workers.dev/admin/setup` to finish initial site setup.
+5. When deployment completes, visit `https://<worker>.<subdomain>.workers.dev/admin/setup` to finish initial site setup (your exact `*.workers.dev` URL is printed at the end of the GitHub Actions deploy log and shown in **Cloudflare Dashboard → Workers & Pages**).
 
 > **Tip:** To connect a custom domain with Static Page Cache, add `Workers R2 Storage: Edit` (Account) and `Zone: Read`, `Workers Routes: Edit`, `Transform Rules: Edit`, `Cache Rules: Edit` (Zone) to your API token, set `SITE_DOMAIN=blog.example.com` under **Actions → Variables**, and re-run the workflow.
 
