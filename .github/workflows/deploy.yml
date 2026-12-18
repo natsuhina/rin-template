@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release channel (release, rc, alpha, nightly) or exact version (e.g. 1.0.1)"
+        description: "Release channel (release, rc, alpha, nightly, dev) or exact version (e.g. 1.0.1). Warning: dev builds from Rin main source and may be unstable."
         type: string
         required: false
   # Uncomment to auto-upgrade on a weekly schedule (Mondays at 02:00 UTC):
@@ -44,29 +44,40 @@ jobs:
             ""|"release"|"latest")
               RIN_VERSION="release"
               NPM_SPEC="latest"
+              INSTALL_MODE="npm"
               ;;
             "rc"|"alpha"|"nightly")
               RIN_VERSION="${RAW}"
               NPM_SPEC="${RAW}"
+              INSTALL_MODE="npm"
               ;;
             "dev")
-              echo "::error::Channel 'dev' is not published to npm; it is built from openRin/Rin 'main' branch source rather than npm. Use one of the 4 npm channels (release, rc, alpha, nightly) or an exact semver version (e.g. 1.0.1)."
-              exit 1
+              RIN_VERSION="dev"
+              NPM_SPEC=""
+              INSTALL_MODE="source"
+              echo "::warning::RIN_VERSION=dev builds directly from the openRin/Rin main branch source (not published to npm). The dev branch may contain breaking or unstable changes — back up your D1 database before deploying and avoid using dev in production."
               ;;
             "beta")
-              echo "::error::Channel 'beta' has been removed. Use one of the 4 npm channels (release, rc, alpha, nightly) — e.g. 'rc' for release candidates — or an exact semver version (e.g. 1.0.1)."
+              echo "::error::Channel 'beta' has been removed. Use one of the supported channels (release, rc, alpha, nightly, dev) — e.g. 'rc' for release candidates — or an exact semver version (e.g. 1.0.1)."
               exit 1
               ;;
             *)
               RIN_VERSION="${RAW}"
               NPM_SPEC="${RAW}"
+              INSTALL_MODE="npm"
               ;;
           esac
           echo "rin_version=${RIN_VERSION}" >> "$GITHUB_OUTPUT"
           echo "npm_spec=${NPM_SPEC}" >> "$GITHUB_OUTPUT"
-          echo "Resolved RIN_VERSION=${RIN_VERSION} -> @openrin/preset-blog@${NPM_SPEC}"
+          echo "install_mode=${INSTALL_MODE}" >> "$GITHUB_OUTPUT"
+          if [ "${INSTALL_MODE}" = "source" ]; then
+            echo "Resolved RIN_VERSION=${RIN_VERSION} -> source build from openRin/Rin@main"
+          else
+            echo "Resolved RIN_VERSION=${RIN_VERSION} -> @openrin/preset-blog@${NPM_SPEC}"
+          fi
 
       - name: Install @openrin/preset-blog
+        if: steps.resolve.outputs.install_mode != 'source'
         env:
           NPM_SPEC: ${{ steps.resolve.outputs.npm_spec }}
         run: |
@@ -80,6 +91,61 @@ jobs:
           bun install --no-cache
           INSTALLED=$(bun -e 'console.log(JSON.parse(await Bun.file("node_modules/@openrin/preset-blog/package.json").text()).version)')
           echo "Installed @openrin/preset-blog@${INSTALLED}"
+
+      - name: Build & Install @openrin/preset-blog from openRin/Rin main
+        if: steps.resolve.outputs.install_mode == 'source'
+        run: |
+          set -euo pipefail
+          RIN_SRC="/tmp/rin-src"
+          TARBALL_DIR="/tmp/rin-tarballs"
+          rm -rf "${RIN_SRC}" "${TARBALL_DIR}"
+          mkdir -p "${TARBALL_DIR}"
+
+          git clone --depth 1 --branch main https://github.com/openRin/Rin.git "${RIN_SRC}"
+          RIN_SHA="$(git -C "${RIN_SRC}" rev-parse --short HEAD)"
+          echo "Building @openrin/preset-blog and sibling blog packages from openRin/Rin@main (${RIN_SHA})..."
+
+          (
+            cd "${RIN_SRC}"
+            bun install --frozen-lockfile
+            bun run blog:build
+          )
+
+          RIN_SRC="${RIN_SRC}" TARBALL_DIR="${TARBALL_DIR}" bun -e '
+            import { readFileSync } from "node:fs";
+            import { join, resolve } from "node:path";
+
+            const rinSrc = process.env.RIN_SRC!;
+            const tarballDir = process.env.TARBALL_DIR!;
+            const { BLOG_PACKAGE_DIRS } = await import(resolve(rinSrc, "scripts/lib/blog-manifest.ts"));
+
+            const tarballs: Record<string, string> = {};
+            for (const dir of BLOG_PACKAGE_DIRS) {
+              const distDir = resolve(rinSrc, dir, "dist");
+              const distPkg = JSON.parse(readFileSync(join(distDir, "package.json"), "utf8"));
+              const proc = Bun.spawnSync(["npm", "pack", "--silent", "--pack-destination", tarballDir], {
+                cwd: distDir,
+                stdout: "pipe",
+                stderr: "pipe",
+              });
+              if (proc.exitCode !== 0) {
+                throw new Error(`npm pack failed for ${distPkg.name}: ${proc.stderr.toString()}`);
+              }
+              const filename = proc.stdout.toString().trim().split(/\r?\n/).pop()!;
+              tarballs[distPkg.name] = `file:${join(tarballDir, filename)}`;
+            }
+
+            const pkg = JSON.parse(await Bun.file("package.json").text());
+            pkg.dependencies = { ...(pkg.dependencies ?? {}), "@openrin/preset-blog": tarballs["@openrin/preset-blog"] };
+            pkg.overrides = { ...(pkg.overrides ?? {}), ...tarballs };
+            await Bun.write("package.json", JSON.stringify(pkg, null, 2) + "\n");
+            console.log(`Packed ${Object.keys(tarballs).length} @openrin/* blog packages into ${tarballDir}`);
+          '
+
+          rm -f bun.lock
+          bun install --no-cache
+          INSTALLED=$(bun -e 'console.log(JSON.parse(await Bun.file("node_modules/@openrin/preset-blog/package.json").text()).version)')
+          echo "Installed @openrin/preset-blog@${INSTALLED} (built from openRin/Rin@main ${RIN_SHA})"
 
       - name: Check Cloudflare Secrets
         id: check_secrets

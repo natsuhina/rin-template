@@ -21,7 +21,7 @@
 
 - Maintain a single default branch (`main`).
 - 4 npm dist-tag channels are supported in `RIN_VERSION` / `workflow_dispatch`: `release` (maps to `latest`), `rc`, `alpha`, and `nightly`, plus exact semver pins (e.g. `1.0.0`, `1.0.1`).
-- `dev` (`openRin/Rin` `main` branch) is source-only and never published to npm; passing `dev` (or removed `beta`) MUST fail fast in CI with an actionable error.
+- `dev` (`openRin/Rin` `main` branch) is source-only and never published to npm; when `RIN_VERSION=dev` is selected, CI emits an instability/backup warning and builds `@openrin/preset-blog` and all sibling `@openrin/*` blog packages directly from `openRin/Rin` `main` source tarballs (wired via `package.json` `overrides`). Removed channel `beta` MUST fail fast in CI with an actionable error.
 - Commits: Conventional (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
 - Keep `README.md` and `README_zh_CN.md` in sync whenever workflow inputs, variables, channels, or starter files change.
 

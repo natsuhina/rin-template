@@ -26,21 +26,22 @@
 4. 打开仓库的 **Actions** 页面，运行 **Deploy OpenRin Blog**（或向 `main` 分支推送提交）。
 5. 部署完成后，访问 `https://<your-worker>.workers.dev/admin/setup` 完成站点初始化。
 
-> **提示：** 如需绑定自定义域名并启用 R2 写穿透镜像，请为 API Token 追加 Account 级 `Workers R2 Storage: Edit` 及 Zone 级 `Zone: Read`、`Workers Routes: Edit`、`Transform Rules: Edit`、`Cache Rules: Edit` 权限，在 **Actions → Variables** 中添加 `SITE_DOMAIN=blog.example.com` 后重新运行部署工作流即可。
+> **提示：** 如需绑定自定义域名并启用静态页面加速，请为 API Token 追加 Account 级 `Workers R2 Storage: Edit` 及 Zone 级 `Zone: Read`、`Workers Routes: Edit`、`Transform Rules: Edit`、`Cache Rules: Edit` 权限，在 **Actions → Variables** 中添加 `SITE_DOMAIN=blog.example.com` 后重新运行部署工作流即可。
 
 ## 发布频道与自动升级（`RIN_VERSION`）
 
-部署时 `.github/workflows/deploy.yml` 会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，直接从 npm 安装对应频道或版本的 `@openrin/preset-blog`，无需同步上游源码。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
+部署时 `.github/workflows/deploy.yml` 会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
 
-| `RIN_VERSION` 取值 | npm Tag / 目标 | 适用场景 |
+| `RIN_VERSION` 取值 | 来源 / npm Tag | 适用场景 |
 | :--- | :--- | :--- |
-| `release`（默认） | `latest` | 生产博客站点（跟随正式稳定版） |
-| `rc` | `rc` | 正式版发布前的候选版本（Release Candidate） |
-| `alpha` | `alpha` | 早期功能预览版 |
-| `nightly` | `nightly` | 每日自动构建快照（UTC 01:30） |
-| `1.0.0` / `1.0.1` | 精确版本号 | 需要完全冻结依赖版本时使用 |
+| `release`（默认） | npm `latest` | 生产博客站点（跟随正式稳定版） |
+| `rc` | npm `rc` | 正式版发布前的候选版本（Release Candidate） |
+| `alpha` | npm `alpha` | 早期功能预览版 |
+| `nightly` | npm `nightly` | 每日自动构建快照（UTC 01:30） |
+| `dev` | 源码构建（`openRin/Rin` `main` 分支） | 仅用于前沿测试（不发布到 npm；存在不稳定风险，切换前请务必备份 D1 数据，不建议用于生产环境） |
+| `1.0.0` / `1.0.1` | 精确 npm 版本号 | 需要完全冻结依赖版本时使用 |
 
-> **说明：** `dev`（`openRin/Rin` 的 `main` 分支）仅从源码构建，不发布到 npm。向 `RIN_VERSION` 传入 `dev` 会立即失败——请使用上述 4 个 npm 频道（`release`、`rc`、`alpha`、`nightly`）或精确语义化版本号。
+> **警告：** `dev` 频道不发布到 npm。当 `RIN_VERSION=dev` 时，CI 会直接拉取 `openRin/Rin` `main` 分支源码，在流水线中构建 `@openrin/preset-blog` 及全部内置博客包并完成安装。`main` 分支可能包含破坏性改动或不稳定变更，切换前请务必备份 D1 数据库，且不建议在生产站点使用。
 
 如需每周自动跟随频道升级，可取消 `.github/workflows/deploy.yml` 中 `schedule` 定时触发器的注释。
 
@@ -62,9 +63,9 @@ openRin/plugin-db-migrator#main
 
 | 变量名 | 说明 |
 | :--- | :--- |
-| `RIN_VERSION` | 发布频道（`release`、`rc`、`alpha`、`nightly`）或精确版本号（如 `1.0.0`） |
+| `RIN_VERSION` | 发布频道（`release`、`rc`、`alpha`、`nightly`、`dev`）或精确版本号（如 `1.0.0`） |
 | `RIN_PLUGINS` | 构建时额外打包的 GitHub / npm 插件列表 |
-| `SITE_DOMAIN` | 自定义域名，设置后自动配置 R2 写穿透镜像（如 `blog.example.com`） |
+| `SITE_DOMAIN` | 自定义域名，设置后自动配置静态页面加速（如 `blog.example.com`） |
 | `WORKER_NAME` | 覆盖 Worker 名称（默认取 `wrangler.jsonc` 中的 `rin-blog`） |
 | `DB_NAME` | 覆盖 D1 数据库名称（默认取 `wrangler.jsonc` 中的 `rin-blog`） |
 | `D1_LOCATION` | 新建 D1 数据库的地区提示（`apac`、`wnam`、`enam`、`weur`、`eeur`、`oc`，默认 `apac`） |

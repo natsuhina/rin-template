@@ -28,7 +28,7 @@
   // "r2_buckets": [
   //   // Media storage bucket (serve via separate origin e.g. media.example.com or /blob/*):
   //   { "binding": "MEDIA_BUCKET", "bucket_name": "rin-blog-media" }
-  //   // Optional R2 Write-Through Mirror cache bucket — MUST be a separate bucket from MEDIA_BUCKET
+  //   // Optional Static Page Cache bucket — MUST be a separate bucket from MEDIA_BUCKET
   //   // (main site domain e.g. blog.example.com -> SITE_BUCKET, Worker only on /api/*):
   //   // ,{ "binding": "SITE_BUCKET", "bucket_name": "rin-blog-site" }
   // ],
