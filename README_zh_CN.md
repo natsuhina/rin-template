@@ -2,14 +2,15 @@
 
 [English](./README.md) | 简体中文
 
-仅需 5 个核心配置文件的 [OpenRin](https://github.com/openRin/Rin) 博客启动模板：基于单个 [`@openrin/preset-blog`](https://www.npmjs.com/package/@openrin/preset-blog) 依赖，自动部署至 Cloudflare Workers + D1 + Queues，并支持按发布频道自动升级。
+零代码启动的 [OpenRin](https://github.com/openRin/Rin) 博客模板：基于单个 [`@openrin/preset-blog`](https://www.npmjs.com/package/@openrin/preset-blog) 依赖，自动部署至 Cloudflare Workers + D1 + Queues，并支持按发布频道自动升级。
 
 ## 仓库结构
 
 - `package.json` — 仅声明 `@openrin/preset-blog` 单一依赖及 `dev` / `build` / `sync` / `deploy` / `typecheck` 脚本。
 - `rin.config.ts` — 通过 `defineBlogAppConfig()` 启用官方博客预设。
 - `wrangler.jsonc` — Cloudflare Workers、D1（`DB`）与 Queue（`TASK_QUEUE`）基础配置。
-- `.github/workflows/deploy.yml` — 轻量 GitHub Actions 调用工作流，直接引用 `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`（自动同步官方部署流程升级，无需手动同步模板）。
+- `.github/workflows/deploy.yml` — 独立的 GitHub Actions 自动构建、数据库迁移、部署与冒烟检查工作流。
+- `.github/workflows/sync-template.yml` — 每周定时或手动触发的上游模板同步工作流，仅同步模板托管文件，不会覆盖你的 `wrangler.jsonc` 或 `rin.config.ts`。
 - `.gitignore` — 忽略本地依赖、构建产物、锁文件与本地环境变量。
 
 ## 快速开始
@@ -30,9 +31,7 @@
 
 ## 发布频道与自动升级（`RIN_VERSION`）
 
-`.github/workflows/deploy.yml` 是一个轻量调用器，直接引用可复用工作流 [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](https://github.com/openRin/rin-template/blob/v1/.github/workflows/deploy-reusable.yml)，因此基于模板创建的博客仓库会自动获得后续官方部署工作流升级，无需手动同步模板仓库。
-
-部署时工作流会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
+部署时 `.github/workflows/deploy.yml` 会读取仓库变量 `RIN_VERSION`（**Actions → Variables**）或手动触发时的 `version` 参数，自动安装对应频道或版本的 `@openrin/preset-blog`（`dev` 频道会从 `openRin/Rin` `main` 源码直接构建），无需同步上游仓库。配置 GitHub 部署连接后，也可以直接在 **管理后台 → 插件与更新** 中一键切换频道并触发升级。
 
 | `RIN_VERSION` 取值 | 来源 / npm Tag | 适用场景 |
 | :--- | :--- | :--- |
@@ -46,6 +45,14 @@
 > **警告：** `dev` 频道不发布到 npm。当 `RIN_VERSION=dev` 时，CI 会直接拉取 `openRin/Rin` `main` 分支源码，在流水线中构建 `@openrin/preset-blog` 及全部内置博客包并完成安装。`main` 分支可能包含破坏性改动或不稳定变更，切换前请务必备份 D1 数据库，且不建议在生产站点使用。
 
 如需每周自动跟随频道升级，可取消 `.github/workflows/deploy.yml` 中 `schedule` 定时触发器的注释。
+
+## 同步上游模板更新
+
+`.github/workflows/sync-template.yml` 每周（周一 UTC 04:00）自动检查 `openRin/rin-template` 更新，也可随时在 **Actions → Sync Upstream Template → Run workflow** 中一键手动触发：
+
+- 仅同步模板托管文件（`package.json`、`.gitignore`、`.github/workflows/deploy.yml`、`.github/workflows/sync-template.yml`），**绝不**覆盖你的 `wrangler.jsonc`、`rin.config.ts` 或 `README*`。
+- 检测到更新时自动创建或更新 Pull Request（`chore/sync-rin-template`）。
+- 由于 GitHub 默认的 `GITHUB_TOKEN` 无权修改 `.github/workflows/` 下的文件，当包含工作流变更时会自动回退为创建/更新一个 GitHub Issue，附上变更摘要与一键复制的本地同步命令；如需全自动创建工作流 PR，可在 **Actions → Secrets** 中可选配置带 `workflow` 权限的 PAT 为 `TEMPLATE_SYNC_TOKEN`。
 
 ## 从 Rin v0.3.x 升级
 

@@ -2,14 +2,15 @@
 
 English | [简体中文](./README_zh_CN.md)
 
-Zero-code, 5-file starter template for deploying an [OpenRin](https://github.com/openRin/Rin) blog to Cloudflare Workers + D1 + Queues with automated channel-based upgrades via [`@openrin/preset-blog`](https://www.npmjs.com/package/@openrin/preset-blog).
+Zero-code starter template for deploying an [OpenRin](https://github.com/openRin/Rin) blog to Cloudflare Workers + D1 + Queues with automated channel-based upgrades via [`@openrin/preset-blog`](https://www.npmjs.com/package/@openrin/preset-blog).
 
 ## Repository Layout
 
 - `package.json` — single dependency (`@openrin/preset-blog`) and `dev` / `build` / `sync` / `deploy` / `typecheck` scripts.
 - `rin.config.ts` — wires the blog preset via `defineBlogAppConfig()`.
 - `wrangler.jsonc` — starter Cloudflare Workers, D1 (`DB`), and Queue (`TASK_QUEUE`) configuration.
-- `.github/workflows/deploy.yml` — thin GitHub Actions caller invoking `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1` (automatically receives future deployment workflow upgrades without syncing this template).
+- `.github/workflows/deploy.yml` — self-contained GitHub Actions build, migration, deploy, and smoke-test workflow.
+- `.github/workflows/sync-template.yml` — weekly & manual sync workflow for pulling managed template updates from `openRin/rin-template` without overwriting `wrangler.jsonc` or `rin.config.ts`.
 - `.gitignore` — ignores local build artifacts, dependencies, lockfiles, and secrets.
 
 ## Quick Start
@@ -30,9 +31,7 @@ Zero-code, 5-file starter template for deploying an [OpenRin](https://github.com
 
 ## Release Channels & Auto-Upgrades (`RIN_VERSION`)
 
-`.github/workflows/deploy.yml` is a thin caller invoking the shared reusable workflow [`openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`](https://github.com/openRin/rin-template/blob/v1/.github/workflows/deploy-reusable.yml), so your blog repository automatically receives future deployment workflow improvements without ever syncing the template.
-
-At deploy time, the workflow reads the `RIN_VERSION` repository variable (**Actions → Variables**) or manual `workflow_dispatch` `version` input to resolve `@openrin/preset-blog` — no upstream git merges required. You can also switch channels and trigger upgrades directly from **Admin → Plugins & Updates** once GitHub Deploy is connected.
+At deploy time, `.github/workflows/deploy.yml` reads the `RIN_VERSION` repository variable (**Actions → Variables**) or manual `workflow_dispatch` `version` input to resolve `@openrin/preset-blog` — no upstream git merges required. You can also switch channels and trigger upgrades directly from **Admin → Plugins & Updates** once GitHub Deploy is connected.
 
 | `RIN_VERSION` Value | Source / npm Tag | Best For |
 | :--- | :--- | :--- |
@@ -46,6 +45,14 @@ At deploy time, the workflow reads the `RIN_VERSION` repository variable (**Acti
 > **Warning:** `dev` is not published to npm — when `RIN_VERSION=dev` is selected, CI clones `openRin/Rin` (`main`), builds `@openrin/preset-blog` and all sibling `@openrin/*` blog packages from source, and installs them locally. Because `main` may contain breaking or unstable changes, always back up your D1 database before switching to `dev` and avoid using it for production blogs.
 
 Uncomment the `schedule` trigger in `.github/workflows/deploy.yml` if you want weekly unattended upgrades on your chosen channel.
+
+## Syncing Upstream Template Updates
+
+`.github/workflows/sync-template.yml` checks `openRin/rin-template` weekly (Mondays at 04:00 UTC) and can also be triggered manually anytime from **Actions → Sync Upstream Template → Run workflow**:
+
+- Syncs only template-managed files (`package.json`, `.gitignore`, `.github/workflows/deploy.yml`, `.github/workflows/sync-template.yml`) and **never** overwrites your `wrangler.jsonc`, `rin.config.ts`, or `README*`.
+- Opens or updates a pull request (`chore/sync-rin-template`) when updates are available.
+- Because GitHub's default `GITHUB_TOKEN` cannot push changes under `.github/workflows/`, workflow updates automatically fall back to opening an issue with the diff and copy-paste local sync commands. To enable automatic workflow PRs, add an optional Personal Access Token with `workflow` scope as an Actions secret named `TEMPLATE_SYNC_TOKEN`.
 
 ## Upgrading from Rin v0.3.x
 

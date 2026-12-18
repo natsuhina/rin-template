@@ -1,29 +1,26 @@
 # AGENTS.md — `openRin/rin-template`
 
-5-file zero-code starter template for deploying an OpenRin blog on Cloudflare Workers + D1 + Queues via a single `@openrin/preset-blog` dependency.
+Zero-code starter template for deploying an OpenRin blog on Cloudflare Workers + D1 + Queues via a single `@openrin/preset-blog` dependency.
 
 ## Repository Layout & Commands
 
-- Core files: `package.json`, `rin.config.ts`, `wrangler.jsonc`, `.github/workflows/deploy.yml` (thin caller), `.github/workflows/deploy-reusable.yml` (reusable workflow pinned at `@v1`), `.gitignore` (plus `README.md`, `README_zh_CN.md`, `AGENTS.md`). Keep the template minimal — never add custom application source files or extra non-essential workflows.
+- Core files: `package.json`, `rin.config.ts`, `wrangler.jsonc`, `.github/workflows/deploy.yml` (self-contained deploy workflow), `.github/workflows/sync-template.yml` (weekly & manual upstream template sync), `.gitignore` (plus `README.md`, `README_zh_CN.md`, `AGENTS.md`). Keep the template minimal — never add custom application source files or extra non-essential workflows.
 - `bun run`: `dev` (`openrin dev`), `build` (`openrin build`), `sync` (`openrin sync`), `deploy` (`openrin deploy`), `typecheck` (checks `rin.config.ts` via `tsc --noEmit`).
 
 ## Lockfile-Free Channel Upgrade Policy
 
 - Keep this repository strictly lockfile-free: `bun.lock` and `bun.lockb` are gitignored and MUST NEVER be committed.
-- `package.json` declares `"@openrin/preset-blog": "latest"`; at deploy time `.github/workflows/deploy.yml` calls `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1`, which rewrites the spec to the resolved channel/version, deletes any `bun.lock`, and runs `bun install --no-cache` so template forks upgrade cleanly without upstream merges.
+- `package.json` declares `"@openrin/preset-blog": "latest"`; at deploy time `.github/workflows/deploy.yml` rewrites the spec to the resolved channel/version, deletes any `bun.lock`, and runs `bun install --no-cache` so template forks upgrade cleanly without upstream merges.
 
-## Reusable Workflow & Floating `v1` Tag Policy
+## Upstream Template Sync Workflow (`sync-template.yml`)
 
-- `.github/workflows/deploy.yml` MUST remain a thin caller invoking `openRin/rin-template/.github/workflows/deploy-reusable.yml@v1` with explicit `secrets:` forwarding (`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`). NEVER use `secrets: inherit`, because GitHub Actions only inherits secrets within the same organization/user and silently drops them for cross-org downstream callers created from this template.
-- Whenever `.github/workflows/deploy-reusable.yml` changes on `main`, you MUST move and force-push the floating `v1` tag so downstream user repositories pick up the update and `main`'s own CI run resolves `@v1` to the new commit:
-  ```bash
-  git tag -f v1 && git push -f https://github.com/openRin/rin-template.git v1
-  ```
-  Push `v1` before (or together with) `main` so the triggered `Deploy OpenRin Blog` run immediately executes the updated reusable workflow.
+- `.github/workflows/sync-template.yml` runs on `workflow_dispatch` and weekly (`0 4 * * 1`), guarded by `github.repository != 'openRin/rin-template'`.
+- It syncs ONLY template-managed files (`package.json`, `.gitignore`, `.github/workflows/deploy.yml`, `.github/workflows/sync-template.yml`) and MUST NEVER overwrite user-owned files (`wrangler.jsonc`, `rin.config.ts`, `README*`).
+- Uses `secrets.TEMPLATE_SYNC_TOKEN || github.token` to push `chore/sync-rin-template` and open/update a PR; when `.github/workflows/*.yml` changes and `GITHUB_TOKEN` lacks `workflow` scope, it gracefully falls back to opening/updating an issue with `git diff --stat` and local sync instructions (exiting 0).
 
 ## CI Guard (`openRin/rin-template`)
 
-- `.github/workflows/deploy-reusable.yml` MUST preserve the `inputs.verify_only != true && github.repository != 'openRin/rin-template'` guard on deploy and post-deploy smoke test steps, and `.github/workflows/deploy.yml` MUST pass `verify_only: ${{ github.repository == 'openRin/rin-template' }}`.
+- `.github/workflows/deploy.yml` MUST preserve the `github.repository != 'openRin/rin-template'` guard on deploy and post-deploy smoke test steps; `.github/workflows/sync-template.yml` MUST preserve the `github.repository != 'openRin/rin-template'` job-level guard.
 - Pushes to `openRin/rin-template` itself run `bun run typecheck` and `bun run build` verification only and never attempt Cloudflare deployment.
 
 ## Branching & Release Governance
