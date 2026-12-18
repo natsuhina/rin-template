@@ -72,24 +72,29 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
+          if [ "${GITHUB_REPOSITORY}" = "openRin/rin-template" ]; then
+            echo "::notice::Template repository detected; running build + typecheck verification only."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "${CF_TOKEN}" ] && [ -n "${CF_ACCOUNT}" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Skipping Cloudflare deploy because CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not configured."
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Verification (Cloudflare Secrets Not Configured)
-        if: steps.check_secrets.outputs.configured != 'true'
+      - name: Build & Typecheck Verification
+        if: github.repository == 'openRin/rin-template' || steps.check_secrets.outputs.configured != 'true'
         env:
           RIN_VERSION: ${{ steps.resolve.outputs.rin_version }}
           RIN_PLUGINS: ${{ vars.RIN_PLUGINS }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bun run build
+        run: |
+          bun run typecheck
+          bun run build
 
       - name: Build, Migrate & Deploy Worker
         id: deploy
-        if: steps.check_secrets.outputs.configured == 'true'
+        if: github.repository != 'openRin/rin-template' && steps.check_secrets.outputs.configured == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -110,7 +115,7 @@ jobs:
         run: bun run deploy
 
       - name: Post-Deploy Smoke Test
-        if: steps.check_secrets.outputs.configured == 'true'
+        if: github.repository != 'openRin/rin-template' && steps.check_secrets.outputs.configured == 'true'
         env:
           SITE_URL: ${{ steps.deploy.outputs.url }}
         run: |
